@@ -12,9 +12,11 @@ jobs:
     name: Update ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # The branch is pushed and the pull request is opened with a token of the patrickbaus-bot GitHub App, so that the
+    # pull request runs the CI. Pull requests opened with GITHUB_TOKEN do not trigger workflows. The job's own
+    # GITHUB_TOKEN only queries the upstream releases.
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -50,6 +52,16 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Create a token of the GitHub App
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          # Only what the pull request needs, not everything the app may do
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Update ${{ matrix.name }}
         uses: Quantum-Electronic-Devices/update_dependency@5c25bb28f911b08769c5192bc9b2f3107a7d1030 # v1.0.0
         with:
@@ -58,3 +70,4 @@ jobs:
           labels: ${{ matrix.labels }}
           branch: ${{ matrix.branch }}
           version-arg: ${{ matrix.version-arg }}
+          token: ${{ steps.app-token.outputs.token }}
