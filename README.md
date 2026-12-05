@@ -1,4 +1,5 @@
 [![GitHub release](https://img.shields.io/github/release/PatrickBaus/freeswitch-docker.svg)](https://github.com/PatrickBaus/freeswitch-docker/releases/latest)
+[![CI](https://github.com/PatrickBaus/freeswitch-docker/actions/workflows/ci.yml/badge.svg)](https://github.com/PatrickBaus/freeswitch-docker/actions/workflows/ci.yml)
 [![Update dependencies](https://github.com/PatrickBaus/freeswitch-docker/actions/workflows/update_dependencies.yml/badge.svg)](https://github.com/PatrickBaus/freeswitch-docker/actions/workflows/update_dependencies.yml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](LICENSE)
 [![Docker](https://img.shields.io/badge/docker-%230db7ed.svg?style=flat&logo=docker&logoColor=white)](https://github.com/PatrickBaus/freeswitch-docker/pkgs/container/freeswitch-docker)
