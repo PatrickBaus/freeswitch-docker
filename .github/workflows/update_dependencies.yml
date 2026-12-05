@@ -51,7 +51,7 @@ jobs:
           persist-credentials: false
 
       - name: Update ${{ matrix.name }}
-        uses: ./.github/actions/update_dependency
+        uses: Quantum-Electronic-Devices/update_dependency@cf48d96e7dce70c9c56f6c59dcf06ddb37457354 # main
         with:
           repository: ${{ matrix.repository }}
           name: ${{ matrix.name }}
