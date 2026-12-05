@@ -49,6 +49,45 @@ jobs:
         run: |
           echo "IMAGE_NAME_LC=${IMAGE_NAME,,}" >>"${GITHUB_ENV}"
 
+      # This workflow always runs in the context of the default branch
+      # (workflow_run and schedule events), so by default every SARIF upload is
+      # attributed to master, including the results for the ":latest" image,
+      # which is built from a release tag. Read the commit and version the
+      # image was built from off its OCI labels (set by docker/metadata-action
+      # in the CI workflow) and attribute the results to that git ref instead.
+      - name: Determine the git ref the image was built from
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: '${{ env.REGISTRY }}/${{ env.IMAGE_NAME_LC }}:${{ matrix.docker-tag }}'
+        run: |
+          docker pull --quiet "${IMAGE}"
+          revision="$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "${IMAGE}")"
+          version="$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.version" }}' "${IMAGE}")"
+
+          ref=''
+          # The labels are image content, so validate them before use.
+          if [[ "${revision}" =~ ^[0-9a-f]{40}$ && "${version}" =~ ^[A-Za-z0-9._-]+$ ]]; then
+            # A branch build is labelled with the branch name, a release build
+            # with the tag name minus its optional "v" prefix.
+            for candidate in "heads/${version}" "tags/v${version}" "tags/${version}"; do
+              if gh api "repos/${GITHUB_REPOSITORY}/git/ref/${candidate}" >/dev/null 2>&1; then
+                ref="refs/${candidate}"
+                break
+              fi
+            done
+          fi
+
+          if [[ -z "${ref}" ]]; then
+            echo "::warning::Could not determine the source ref of ${IMAGE} (revision='${revision}', version='${version}'). Falling back to ${GITHUB_REF}."
+            ref="${GITHUB_REF}"
+            revision="${GITHUB_SHA}"
+          fi
+
+          echo "Attributing results for ${IMAGE} to ${ref} (${revision})"
+          echo "ref=${ref}" >>"${GITHUB_OUTPUT}"
+          echo "sha=${revision}" >>"${GITHUB_OUTPUT}"
+
       - name: Scan ${{ env.IMAGE_NAME_LC }} image for vulnerabilities (${{ matrix.docker-tag }})
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -97,4 +136,6 @@ jobs:
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: 'trivy-results.sarif'
+          ref: ${{ steps.source.outputs.ref }}
+          sha: ${{ steps.source.outputs.sha }}
           category: 'trivy-${{ env.IMAGE_NAME_LC }}-${{ matrix.docker-tag }}'
