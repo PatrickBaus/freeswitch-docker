@@ -121,6 +121,8 @@ jobs:
     if: needs.prepare.outputs.push == 'true'
     runs-on: ubuntu-latest
     permissions:
+      # To start the scan workflow below
+      actions: write
       contents: read
       packages: write
     steps:
@@ -162,3 +164,12 @@ jobs:
           VERSION: ${{ needs.prepare.outputs.meta-version }}
         run: |
           docker buildx imagetools inspect "${IMAGE}:${VERSION}"
+
+      # The scan is started from here, after the image has been pushed, and not by a `workflow_run` trigger:
+      # that trigger fires for every run of this pipeline, including runs that did not build an image.
+      - name: Start the vulnerability scan for the new image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          gh workflow run trivy.yml --repo "${GITHUB_REPOSITORY}" --ref "${DEFAULT_BRANCH}"

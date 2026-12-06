@@ -1,10 +1,9 @@
 name: Trivy vulnerability test
 
 on:
-  workflow_run:
-    workflows: [ "CI/CD Pipeline" ]
-    types:
-      - completed
+  # Started by the "CI/CD Pipeline" workflow after it has pushed a new image, so nothing runs (and nothing is
+  # billed) for pushes that did not change the image. Can also be started by hand.
+  workflow_dispatch:
   schedule:
     - cron: '0 0 * * 1'
 permissions: {}
@@ -17,13 +16,12 @@ env:
 
 jobs:
   build:
-    # Scheduled runs always scan. After CI, only scan when a push to master/tag
-    # succeeded: skipping failed runs and PR runs (the scanned tags are
-    # master/latest, which a PR run does not change).
-    if: >-
-      github.event_name == 'schedule' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.event == 'push')
+    # Includes the matrix tag so master/latest jobs don't cancel each other, and
+    # the event name so the weekly scheduled scan isn't cancelled by one started
+    # after an image push.
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event_name }}-${{ matrix.docker-tag }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -49,13 +47,15 @@ jobs:
         run: |
           echo "IMAGE_NAME_LC=${IMAGE_NAME,,}" >>"${GITHUB_ENV}"
 
-      # This workflow always runs in the context of the default branch
-      # (workflow_run and schedule events), so by default every SARIF upload is
-      # attributed to master, including the results for the ":latest" image,
-      # which is built from a release tag. Read the commit and version the
-      # image was built from off its OCI labels (set by docker/metadata-action
-      # in the CI workflow) and attribute the results to that git ref instead.
+      # This workflow always runs in the context of the default branch, so by
+      # default every SARIF upload is attributed to it, including the results
+      # for the ":latest" image, which is built from a release tag. Read the
+      # commit and version the image was built from off its OCI labels (set by
+      # docker/metadata-action in the CI workflow) and attribute the results to
+      # that git ref instead.
+      # Only needed for the SARIF upload, which is limited to public repositories.
       - name: Determine the git ref the image was built from
+        if: ${{ github.event.repository.private == false }}
         id: source
         env:
           GH_TOKEN: ${{ github.token }}
@@ -100,17 +100,20 @@ jobs:
 
       - name: Publish Trivy results to workflow summary (${{ env.IMAGE_NAME_LC }} / ${{ matrix.docker-tag }})
         if: always()
+        env:
+          DOCKER_TAG: ${{ matrix.docker-tag }}
         run: |
+          # IMAGE_NAME_LC was written to GITHUB_ENV above, so it is already an environment variable.
           if [[ -s trivy.txt ]]; then
             {
-              echo "## Trivy scan: ${{ env.IMAGE_NAME_LC }}:${{ matrix.docker-tag }}"
+              echo "## Trivy scan: ${IMAGE_NAME_LC}:${DOCKER_TAG}"
               echo
               echo '```text'
               cat trivy.txt
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "## Trivy scan: ${{ env.IMAGE_NAME_LC }}:${{ matrix.docker-tag }}" >> "$GITHUB_STEP_SUMMARY"
+            echo "## Trivy scan: ${IMAGE_NAME_LC}:${DOCKER_TAG}" >> "$GITHUB_STEP_SUMMARY"
             echo "No Trivy output file was produced." >> "$GITHUB_STEP_SUMMARY"
           fi
 
