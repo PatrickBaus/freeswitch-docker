@@ -3,6 +3,7 @@ name: CI/CD Pipeline
 on:
   push:
     branches: [ "master", ]
+    # Publish release tags (`vX.Y.Z` or `vX.Y.Z.postN`, see the metadata step below) as releases.
     tags: [ "*.*.*" ]
   pull_request:
 
@@ -98,12 +99,20 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ steps.set-variables.outputs.image }}
+          # Release tags are the FreeSWITCH version, optionally followed by a PEP 440 post-release number for an image
+          # revision: `v1.11.4` or `v1.11.4.post1`. A revision rebuilds the same FreeSWITCH version (e.g. a new Alpine
+          # base), so it is a full release as well and moves the `X.Y.Z`, `X.Y`, `X` and `latest` tags too. The image tags
+          # drop the `v` prefix. The first tag below becomes the version label (`org.opencontainers.image.version`), from
+          # which the Trivy workflow finds the git tag (`v<version>`) the image was built from.
+          # `semver` cannot be used here: `.postN` is not valid SemVer, and SemVer reads `-N` as a pre-release, for which
+          # it skips the `X.Y`, `X` and `latest` tags.
           tags: |
             type=ref,event=branch
             type=ref,event=pr
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}
-            type=semver,pattern={{major}}.{{minor}}
+            type=match,pattern=^v?(\d+\.\d+\.\d+(\.post\d+)?)$,group=1
+            type=match,pattern=^v?(\d+\.\d+\.\d+)(\.post\d+)?$,group=1
+            type=match,pattern=^v?(\d+\.\d+)\.\d+(\.post\d+)?$,group=1
+            type=match,pattern=^v?(\d+)\.\d+\.\d+(\.post\d+)?$,group=1
     outputs:
       image: ${{ steps.set-variables.outputs.image }}
       push: ${{ steps.set-variables.outputs.push }}
