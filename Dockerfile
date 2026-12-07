@@ -273,7 +273,8 @@ EXPOSE 8081/tcp 8082/tcp
 EXPOSE 64535-65535/udp
 EXPOSE 16384-32768/udp
 
-HEALTHCHECK --interval=15s --timeout=5s \
+# FreeSWITCH needs a few seconds to start, more if the STUN lookup of the default configuration is slow.
+HEALTHCHECK --interval=15s --timeout=5s --start-period=30s \
     CMD  fs_cli -x status | grep -q ^UP || exit 1
 
 # USER freeswitch

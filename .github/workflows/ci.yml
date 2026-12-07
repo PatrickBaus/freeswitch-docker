@@ -110,15 +110,14 @@ jobs:
 
       # Run the image as it is deployed (see docker-compose.yml), but on the default bridge network. The empty tmpfs on
       # /etc/freeswitch stands in for an empty config volume, so the entrypoint has to seed the default configuration.
-      # The image's health check (`fs_cli -x status`) has no start period, so give FreeSWITCH time to start up: the
-      # default configuration looks up the external IP via STUN first.
+      # The health check runs more often than in the image (`fs_cli -x status` every 15s), so the test does not wait
+      # longer than needed. It keeps the image's start period.
       - name: Start container
         run: |
           docker run -d --name freeswitch \
               --cap-add SYS_NICE \
               --mount type=tmpfs,destination=/etc/freeswitch \
               --health-interval=5s \
-              --health-start-period=60s \
               freeswitch
 
       - name: Wait for healthy container
