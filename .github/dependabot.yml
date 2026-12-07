@@ -17,3 +17,12 @@ updates:
     commit-message:
       # Prefix all commit messages with "[gha] "
       prefix: "[gha] "
+
+  - package-ecosystem: "pip"
+    # requirements-workflows.txt, the tools used by the GitHub workflows
+    directory: "/"
+    schedule:
+      interval: "daily"
+    commit-message:
+      # Prefix all commit messages with "[pip] "
+      prefix: "[pip] "

@@ -1,5 +1,6 @@
 name: Generate SBOM
 on:
+  # zizmor: ignore[dangerous-triggers] No code of the triggering run is checked out or executed. The run only scans the published master image and only after a push to master, never after a pull request.
   workflow_run:
     workflows: [ "CI/CD Pipeline" ]
     types:
@@ -20,6 +21,11 @@ jobs:
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push'
+    # Only the newest SBOM run per branch matters (it scans the mutable :master
+    # tag), so a newer run supersedes an older one still in progress.
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event.workflow_run.head_branch }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -35,13 +41,14 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Convert repository name to lowercase
+        id: image
         run: |
-          echo "IMAGE_NAME_LC=${IMAGE_NAME,,}" >>"${GITHUB_ENV}"
+          echo "name=${IMAGE_NAME,,}" >>"${GITHUB_OUTPUT}"
 
       - name: Scan image in a private registry
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: '${{ env.REGISTRY }}/${{ env.IMAGE_NAME_LC }}:master'
+          image-ref: '${{ env.REGISTRY }}/${{ steps.image.outputs.name }}:master'
           scan-type: image
           format: 'github'
           output: 'dependency-results.sbom.json'

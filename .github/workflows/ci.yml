@@ -21,7 +21,70 @@ env:
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
+  # Decides which of the jobs below have to run. The workflow itself must always start: the required status check
+  # ("CI passed", see the job `ci-passed` below) is never reported by a workflow that was not triggered, which is what
+  # a `paths-ignore` filter on the trigger would cause.
+  changes:
+    name: Detect changed files
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      # 'true' if anything changed that can affect the application, the image or this pipeline.
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - name: Checkout source repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Full history: a push is compared against the commit the branch pointed to before.
+          fetch-depth: 0
+
+      - name: Classify changed files
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+
+          # When in doubt, run everything.
+          code=true
+
+          files=""
+          known=false
+          if [ "${EVENT_NAME}" = "pull_request" ]; then
+            # The checkout is the merge commit of the pull request: its first parent is the base branch.
+            if files="$(git diff --name-only HEAD^1 HEAD)"; then known=true; fi
+          elif [ "${REF_TYPE}" = "branch" ] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            if files="$(git diff --name-only "${BEFORE}" HEAD)"; then known=true; fi
+          fi
+
+          if [ "${known}" = "true" ]; then
+            code=false
+            while IFS= read -r file; do
+              [ -n "${file}" ] || continue
+              case "${file}" in
+                # This pipeline is tested by running it.
+                .github/workflows/ci.yml) code=true ;;
+                # Files that do not end up in the image. The compose file is only an example of how to run it.
+                *.md|LICENSE|.gitignore|docker-compose.yml|.github/*|requirements-workflows.txt) ;;
+                *) code=true ;;
+              esac
+            done <<< "${files}"
+            echo "Changed files:"
+            echo "${files}"
+          else
+            echo "Could not determine the changed files (tag, new branch or missing history): running everything."
+          fi
+
+          echo "code=${code}" >> "${GITHUB_OUTPUT}"
+          echo "Image or pipeline changed: **${code}**." >> "${GITHUB_STEP_SUMMARY}"
+
   prepare:
+    needs: changes
+    # No build for changes that do not end up in the image.
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Convert repository name to lowercase
@@ -113,6 +176,44 @@ jobs:
           path: /tmp/digests/*
           if-no-files-found: error
           retention-days: 1
+
+  # The one status check to require in the rulesets. It summarises the jobs it needs, so the rulesets do not have to
+  # list the legs of the matrix ("build (linux/amd64)", ...) and do not change with the platforms.
+  # A new job that must pass before a merge only has to be added to `needs`.
+  ci-passed:
+    name: CI passed
+    needs:
+      - changes
+      - prepare
+      - build
+    # Always run: a skipped job satisfies a required status check, so a failed job above must not skip this one.
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Only reads the results of the other jobs.
+    permissions: {}
+    steps:
+      - name: Check the results of the required jobs
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "${NEEDS}"
+
+          # The tests may only be skipped, if the change detection ran and found nothing to test. A job that failed, was
+          # cancelled or was skipped, because a job it needs failed, fails the check.
+          if jq -e '
+            (.changes.result == "success") and
+            ((.changes.outputs.code == "true") as $code |
+              [del(.changes)[] | .result] |
+              all(. == "success" or (. == "skipped" and ($code | not))))
+          ' <<< "${NEEDS}" > /dev/null; then
+            echo "All required jobs passed."
+          else
+            echo "::error::Not all required jobs passed, see the results above."
+            exit 1
+          fi
 
   push:
     needs:
