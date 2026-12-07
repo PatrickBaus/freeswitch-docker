@@ -68,7 +68,7 @@ jobs:
                 # This pipeline is tested by running it.
                 .github/workflows/ci.yml) code=true ;;
                 # Files that do not end up in the image. The compose file is only an example of how to run it.
-                *.md|LICENSE|.gitignore|docker-compose.yml|.github/*) ;;
+                *.md|LICENSE|.gitignore|docker-compose.yml|.github/*|requirements-workflows.txt) ;;
                 *) code=true ;;
               esac
             done <<< "${files}"
