@@ -50,7 +50,22 @@ services:
 This compose file mounts two volumes into the container, one for the logs and the other for the config files. It also uses `host` mode for networking and enables `SYS_NICE` capabilities.
 
 ## Versioning
-I follow the [FreeSWITCH releases](https://github.com/signalwire/freeswitch/releases) for version numbering. For available versions, see the [tags](../../tags) of this repository.
+Releases are tagged with the [FreeSWITCH release](https://github.com/signalwire/freeswitch/releases) they ship, e.g. `v1.11.4`. If the image is rebuilt for the same FreeSWITCH version, for example for a new Alpine base image, updated libraries or other security updates, the release gets a [PEP 440](https://peps.python.org/pep-0440/#post-releases) post-release number: `v1.11.4.post1`, `v1.11.4.post2` and so on.
+
+Each release is published with these image tags (without the `v` prefix):
+
+| Image tag | Points to |
+|---|---|
+| `1.11.4.post1` | exactly this release |
+| `1.11.4` | the newest build of FreeSWITCH 1.11.4, including its post-releases |
+| `1.11` | the newest release of FreeSWITCH 1.11 |
+| `1` | the newest release of FreeSWITCH 1 |
+| `latest` | the newest release |
+| `master` | the current state of the `master` branch, not a release |
+
+To pick up security updates of the image without changing the FreeSWITCH version, use the `X.Y.Z` tag. To pin one exact build, use the full release tag or the image digest.
+
+For available versions, see the [tags](../../tags) of this repository.
 
 ## Authors
 * **Patrick Baus** - *Initial work* - [PatrickBaus](https://github.com/PatrickBaus)
