@@ -1,5 +1,5 @@
 # Audits the GitHub workflows for security issues, such as actions that are not pinned to a commit SHA
-name: zizmor
+name: Zizmor workflow audit
 
 on:
   push:
