@@ -82,6 +82,111 @@ jobs:
           echo "code=${code}" >> "${GITHUB_OUTPUT}"
           echo "Image or pipeline changed: **${code}**." >> "${GITHUB_STEP_SUMMARY}"
 
+  smoke-test:
+    name: Run smoke test
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Docker buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # The image is built here once and its layers, including those of the builder stages, are saved to the GitHub
+      # Actions cache. The build job below reuses them, so it does not have to compile FreeSWITCH again.
+      - name: Build image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: freeswitch
+          cache-from: type=gha
+          cache-to: type=gha,mode=max,ignore-error=true
+
+      # Run the image as it is deployed (see docker-compose.yml), but on the default bridge network. The empty tmpfs on
+      # /etc/freeswitch stands in for an empty config volume, so the entrypoint has to seed the default configuration.
+      # The image's health check (`fs_cli -x status`) has no start period, so give FreeSWITCH time to start up: the
+      # default configuration looks up the external IP via STUN first.
+      - name: Start container
+        run: |
+          docker run -d --name freeswitch \
+              --cap-add SYS_NICE \
+              --mount type=tmpfs,destination=/etc/freeswitch \
+              --health-interval=5s \
+              --health-start-period=60s \
+              freeswitch
+
+      - name: Wait for healthy container
+        run: |
+          status="starting"
+          for _ in $(seq 1 90); do
+            if [ "$(docker inspect -f '{{.State.Running}}' freeswitch)" != "true" ]; then
+              status="exited"
+              break
+            fi
+            status="$(docker inspect -f '{{.State.Health.Status}}' freeswitch)"
+            if [ "${status}" = "healthy" ]; then
+              echo "Container is healthy"
+              exit 0
+            fi
+            if [ "${status}" = "unhealthy" ]; then
+              break
+            fi
+            sleep 2
+          done
+          echo "Container did not become healthy (status: ${status})"
+          exit 1
+
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+
+          fs_cli() {
+            docker exec freeswitch fs_cli -x "$1"
+          }
+
+          failed=false
+
+          # Not `docker logs | grep -q`: with pipefail, grep stopping at the first match can fail the pipeline.
+          if ! grep -q "seeding it with the default configuration" <<< "$(docker logs freeswitch 2>&1)"; then
+            echo "::error::The entrypoint did not seed the empty configuration directory."
+            failed=true
+          fi
+
+          # SIP, the event socket used by fs_cli, a codec and the modules that need extra libraries in the image.
+          for module in mod_sofia mod_event_socket mod_opus mod_av mod_signalwire mod_verto mod_lua; do
+            if [ "$(fs_cli "module_exists ${module}")" = "true" ]; then
+              echo "${module}: loaded"
+            else
+              echo "::error::${module} is not loaded."
+              failed=true
+            fi
+          done
+
+          sofia_status="$(fs_cli "sofia status" || true)"
+          echo "${sofia_status}"
+          for profile in internal external; do
+            if ! grep -Eq "^[[:space:]]*${profile}[[:space:]]+profile[[:space:]].*RUNNING" <<< "${sofia_status}"; then
+              echo "::error::The SIP profile '${profile}' is not running."
+              failed=true
+            fi
+          done
+
+          [ "${failed}" = "false" ]
+
+      - name: Show container logs
+        if: failure()
+        run: docker logs freeswitch
+
+      - name: Cleanup
+        if: always()
+        run: docker rm -fv freeswitch
+
   prepare:
     needs: changes
     # No build for changes that do not end up in the image.
@@ -122,6 +227,8 @@ jobs:
 
   build:
     needs:
+      # Nothing is pushed before the image passed the smoke test.
+      - smoke-test
       - prepare
     runs-on: ubuntu-latest
     permissions:
@@ -160,6 +267,8 @@ jobs:
           platforms: ${{ matrix.platform }}
           outputs: type=image,name=${{ needs.prepare.outputs.image }},push-by-digest=true,name-canonical=true,push=${{ needs.prepare.outputs.push }}
           labels: ${{ needs.prepare.outputs.meta-labels }}
+          # Reuse the layers built and cached by the smoke-test job
+          cache-from: type=gha
 
       - name: Export digest
         env:
@@ -193,6 +302,7 @@ jobs:
     name: CI passed
     needs:
       - changes
+      - smoke-test
       - prepare
       - build
     # Always run: a skipped job satisfies a required status check, so a failed job above must not skip this one.
