@@ -185,7 +185,9 @@ RUN \
     openssl-dev \
   # mod_av
     ffmpeg-dev \
-    x264-dev
+    x264-dev \
+  # SRTP: FreeSWITCH no longer ships its own copy of libsrtp
+    libsrtp-dev
 
 RUN \
   cd /app \
@@ -248,6 +250,7 @@ RUN \
     libpq \
     libuuid \
     libsndfile \
+    libsrtp \
     lksctp-tools \
     lua5.3-libs \
     miniupnpc \
