@@ -1,6 +1,6 @@
 FROM alpine:3.25.0 AS base
 
-ARG FREESWITCH_VERSION="v1.11.4"
+ARG FREESWITCH_VERSION="v1.11.5"
 ARG SOFIA_VERSION="v1.13.20"
 ARG SPANDSP_VERSION="v3.1.2"
 ARG LIBKS_VERSION="v2.1.0"
@@ -185,7 +185,8 @@ RUN \
     openssl-dev \
   # mod_av
     ffmpeg-dev \
-    x264-dev
+    x264-dev \
+    libsrtp-dev
 
 RUN \
   cd /app \
@@ -248,6 +249,7 @@ RUN \
     libpq \
     libuuid \
     libsndfile \
+    libsrtp \
     lksctp-tools \
     lua5.3-libs \
     miniupnpc \
