@@ -186,7 +186,6 @@ RUN \
   # mod_av
     ffmpeg-dev \
     x264-dev \
-  # SRTP: FreeSWITCH no longer ships its own copy of libsrtp
     libsrtp-dev
 
 RUN \
