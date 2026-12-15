@@ -17,6 +17,10 @@ updates:
     commit-message:
       # Prefix all commit messages with "[gha] "
       prefix: "[gha] "
+    # No cooldown for our own actions: their releases are picked up at once
+    cooldown:
+      exclude:
+        - "Quantum-Electronic-Devices/*"
 
   - package-ecosystem: "pip"
     # requirements-workflows.txt, the tools used by the GitHub workflows
