@@ -63,7 +63,7 @@ jobs:
           permission-pull-requests: write
 
       - name: Update ${{ matrix.name }}
-        uses: Quantum-Electronic-Devices/update_dependency@990423913b8f57ac4e82f2c8234abb7949a9d1be # v2.0.0
+        uses: Quantum-Electronic-Devices/update_dependency@356c09f510690be0bae7e418f9d8efe98321e2c5 # v2.0.1
         with:
           repository: ${{ matrix.repository }}
           name: ${{ matrix.name }}
