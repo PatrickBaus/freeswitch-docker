@@ -113,6 +113,7 @@ jobs:
       # The health check runs more often than in the image (`fs_cli -x status` every 15s), so the test does not wait
       # longer than needed. It keeps the image's start period.
       - name: Start container
+        id: start
         run: |
           docker run -d --name freeswitch \
               --cap-add SYS_NICE \
@@ -179,11 +180,11 @@ jobs:
           [ "${failed}" = "false" ]
 
       - name: Show container logs
-        if: failure()
+        if: failure() && steps.start.outcome != 'skipped'
         run: docker logs freeswitch
 
       - name: Cleanup
-        if: always()
+        if: always() && steps.start.outcome != 'skipped'
         run: docker rm -fv freeswitch
 
   prepare:
