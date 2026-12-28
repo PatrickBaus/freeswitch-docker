@@ -1,4 +1,4 @@
-FROM alpine:3.25.0 AS base
+FROM alpine:3.25.1 AS base
 
 ARG FREESWITCH_VERSION="v1.11.5"
 ARG SOFIA_VERSION="v1.13.20"
