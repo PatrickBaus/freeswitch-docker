@@ -50,14 +50,14 @@ services:
 This compose file mounts two volumes into the container, one for the logs and the other for the config files. It also uses `host` mode for networking and enables `SYS_NICE` capabilities.
 
 ## Versioning
-Releases are tagged with the [FreeSWITCH release](https://github.com/signalwire/freeswitch/releases) they ship, e.g. `v1.11.4`. If the image is rebuilt for the same FreeSWITCH version, for example for a new Alpine base image, updated libraries or other security updates, the release gets a [PEP 440](https://peps.python.org/pep-0440/#post-releases) post-release number: `v1.11.4.post1`, `v1.11.4.post2` and so on.
+Releases are tagged with the [FreeSWITCH release](https://github.com/signalwire/freeswitch/releases) they ship, e.g. `v1.11.5`. If the image is rebuilt for the same FreeSWITCH version, for example for a new Alpine base image, updated libraries or other security updates, the release gets a fourth number: `v1.11.5.1`, `v1.11.5.2` and so on. Older revisions were tagged `v1.11.4-1` or `v1.11.4.post2`.
 
 Each release is published with these image tags (without the `v` prefix):
 
 | Image tag | Points to |
 |---|---|
-| `1.11.4.post1` | exactly this release |
-| `1.11.4` | the newest build of FreeSWITCH 1.11.4, including its post-releases |
+| `1.11.5.1` | exactly this release |
+| `1.11.5` | the newest build of FreeSWITCH 1.11.5, including its revisions |
 | `1.11` | the newest release of FreeSWITCH 1.11 |
 | `1` | the newest release of FreeSWITCH 1 |
 | `latest` | the newest release |
